@@ -1,0 +1,49 @@
+-- Shows
+CREATE TABLE Shows (
+  ShowId           UUID PRIMARY KEY,
+  ShowName         VARCHAR(255) NOT NULL,
+  Slug             VARCHAR(255) UNIQUE         -- optional for pretty URLs
+);
+
+-- Seasons
+CREATE TABLE Seasons (
+  SeasonId         UUID PRIMARY KEY,
+  ShowId           UUID NOT NULL REFERENCES Shows(ShowId),
+  SeasonNumber     SMALLINT NOT NULL,          -- 0 for specials if you like
+  SeasonLabel      VARCHAR(50),                -- e.g. "Season 1", "Specials"
+  ReleaseYear      SMALLINT,                   -- optional
+  CONSTRAINT uq_season UNIQUE (ShowId, SeasonNumber)
+);
+
+-- Episodes
+CREATE TABLE Episodes (
+  EpisodeId              UUID PRIMARY KEY,
+  ShowId                 UUID NOT NULL REFERENCES Shows(ShowId),
+  SeasonId               UUID REFERENCES Seasons(SeasonId),
+  EpisodeNumberDisplay   VARCHAR(10) NOT NULL,  -- "1", "1a", "1b"
+  EpisodeSequence        INT NOT NULL,          -- strict sort key: 1,2,3... use same number for 1a/1b with suffix sort or give 101,102,103...
+  SegmentOrder           SMALLINT DEFAULT 0,    -- 0 if none, else 1 for "a", 2 for "b"
+  EpisodeTitle           VARCHAR(255) NOT NULL,
+  EpisodeSynopsis        TEXT,
+  AirDate                DATE,                  -- optional but useful
+  RuntimeMinutes         SMALLINT,              -- optional
+  ProductionCode         VARCHAR(50),           -- optional
+  IsSpecial              BOOLEAN DEFAULT FALSE,
+
+  -- Keep the data consistent within a show + season
+  CONSTRAINT fk_episode_season_show
+    FOREIGN KEY (SeasonId, ShowId)
+    REFERENCES Seasons(SeasonId, ShowId),
+
+  -- Prevent duplicate episode numbers inside a season
+  CONSTRAINT uq_episode_num UNIQUE (SeasonId, EpisodeNumberDisplay),
+
+  -- Cheap and reliable sorting within a season
+  CONSTRAINT uq_episode_order UNIQUE (SeasonId, EpisodeSequence, SegmentOrder)
+);
+
+-- Helpful indexes
+CREATE INDEX ix_seasons_show ON Seasons(ShowId);
+CREATE INDEX ix_episodes_show ON Episodes(ShowId);
+CREATE INDEX ix_episodes_season ON Episodes(SeasonId);
+CREATE INDEX ix_episodes_airdate ON Episodes(AirDate);
